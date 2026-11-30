@@ -31,4 +31,19 @@ describe('EventsService', () => {
     expect(result.deliveries).toBe(0);
     expect(saved).toHaveLength(1);
   });
+
+  it('skips endpoints whose filters do not match the event type', async () => {
+    const { service, saved } = makeService(3, [['order.created'], ['invoice.*'], []]);
+    const result = await service.ingest({ type: 'order.created', payload: {} });
+    expect(result.deliveries).toBe(2);
+    const deliveries = saved[1] as Array<{ endpointId: string }>;
+    expect(deliveries.map((d) => d.endpointId)).toEqual(['endpoint-0', 'endpoint-2']);
+  });
+
+  it('still stores the event when every endpoint filters it out', async () => {
+    const { service, saved } = makeService(1, [['invoice.*']]);
+    const result = await service.ingest({ type: 'order.created', payload: {} });
+    expect(result.deliveries).toBe(0);
+    expect(saved).toHaveLength(1);
+  });
 });
