@@ -26,7 +26,7 @@ npm run start:dev
 | ------ | ---- | ----------- |
 | `POST` | `/endpoints` | Register a URL. The signing secret is returned once, in this response. |
 | `GET` | `/endpoints` | List endpoints (without secrets). |
-| `PATCH` | `/endpoints/:id` | Change the URL, description or enable/disable it. |
+| `PATCH` | `/endpoints/:id` | Change the URL, description, event type filters or enable/disable it. |
 | `DELETE` | `/endpoints/:id` | Remove an endpoint and its deliveries. |
 | `POST` | `/events` | Ingest an event. One delivery is queued per enabled endpoint. |
 | `GET` | `/deliveries` | List deliveries, filter with `status`, `endpointId` and `limit`. |
@@ -55,6 +55,24 @@ curl -X POST localhost:3000/events \
 4. Any 2xx answer marks the delivery as `delivered`. Anything else schedules a retry with exponential backoff and jitter (30s base, 1h cap by default).
 5. After the last attempt the delivery becomes `failed`. It stays visible in `GET /deliveries?status=failed` and can be requeued with the redeliver endpoint.
 
+### Event type filters
+
+An endpoint can subscribe to specific events with `eventTypes`. Without it (or with an empty list) the endpoint receives everything.
+
+```bash
+curl -X POST localhost:3000/endpoints \
+  -H 'content-type: application/json' \
+  -d '{"url": "https://example.com/hooks", "eventTypes": ["order.created", "invoice.*"]}'
+```
+
+| Pattern | Matches |
+| ------- | ------- |
+| `order.created` | that exact type only |
+| `order.*` | every type under the `order.` namespace, including `order.item.added` |
+| `*` | every type |
+
+Events that no endpoint subscribes to are still stored, with zero deliveries.
+
 ### Verifying a signature
 
 Recompute the HMAC over `"<t>.<raw body>"` with the endpoint secret, compare it with `v1` using a constant-time comparison, and reject timestamps older than a few minutes to block replays. `src/signing/signature.ts` is a reference implementation.
@@ -80,7 +98,7 @@ npm run build
 - [x] HMAC signed deliveries
 - [x] Retries with exponential backoff
 - [x] Dead-letter state and manual redelivery
-- [ ] Per-endpoint event type filters
+- [x] Per-endpoint event type filters
 - [ ] Delivery attempt history
 - [ ] Dashboard (separate repository)
 
