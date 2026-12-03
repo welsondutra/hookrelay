@@ -2,11 +2,11 @@ import { planNextState } from './retry-policy.js';
 
 const policy = { maxAttempts: 3, baseDelayMs: 1000 };
 const now = new Date('2026-01-01T00:00:00Z');
-const failure = { ok: false, statusCode: 503, error: 'Endpoint answered with HTTP 503' };
+const failure = { ok: false, statusCode: 503, error: 'Endpoint answered with HTTP 503', durationMs: 5 };
 
 describe('planNextState', () => {
   it('marks the delivery as delivered on success', () => {
-    const patch = planNextState(0, { ok: true, statusCode: 200, error: null }, policy, now);
+    const patch = planNextState(0, { ok: true, statusCode: 200, error: null, durationMs: 5 }, policy, now);
     expect(patch).toMatchObject({ status: 'delivered', attempts: 1, nextAttemptAt: null, deliveredAt: now });
   });
 

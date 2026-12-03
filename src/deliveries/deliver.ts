@@ -13,6 +13,7 @@ export interface DeliveryOutcome {
   ok: boolean;
   statusCode: number | null;
   error: string | null;
+  durationMs: number;
 }
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Pick<Response, 'status' | 'ok'>>;
@@ -20,8 +21,14 @@ export type FetchLike = (url: string, init: RequestInit) => Promise<Pick<Respons
 const REQUEST_TIMEOUT_MS = 10_000;
 
 /** Sends one signed POST. Any non-2xx answer or network failure counts as a failed attempt. */
-export async function deliverOnce(request: DeliveryRequest, fetchImpl: FetchLike = fetch): Promise<DeliveryOutcome> {
+export async function deliverOnce(
+  request: DeliveryRequest,
+  fetchImpl: FetchLike = fetch,
+  clock: () => number = () => performance.now(),
+): Promise<DeliveryOutcome> {
   const body = JSON.stringify({ id: request.eventId, type: request.eventType, data: request.payload });
+  const startedAt = clock();
+  const elapsed = () => Math.max(0, Math.round(clock() - startedAt));
   try {
     const response = await fetchImpl(request.url, {
       method: 'POST',
@@ -36,9 +43,19 @@ export async function deliverOnce(request: DeliveryRequest, fetchImpl: FetchLike
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     return response.ok
-      ? { ok: true, statusCode: response.status, error: null }
-      : { ok: false, statusCode: response.status, error: `Endpoint answered with HTTP ${response.status}` };
+      ? { ok: true, statusCode: response.status, error: null, durationMs: elapsed() }
+      : {
+          ok: false,
+          statusCode: response.status,
+          error: `Endpoint answered with HTTP ${response.status}`,
+          durationMs: elapsed(),
+        };
   } catch (error) {
-    return { ok: false, statusCode: null, error: error instanceof Error ? error.message : 'Unknown delivery error' };
+    return {
+      ok: false,
+      statusCode: null,
+      error: error instanceof Error ? error.message : 'Unknown delivery error',
+      durationMs: elapsed(),
+    };
   }
 }

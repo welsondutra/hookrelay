@@ -90,7 +90,7 @@ export class DeliveriesWorker implements OnApplicationBootstrap, OnApplicationSh
             eventType: event.type,
             payload: event.payload,
           })
-        : { ok: false, statusCode: null, error: 'Endpoint or event no longer exists' };
+        : { ok: false, statusCode: null, error: 'Endpoint or event no longer exists', durationMs: 0 };
 
     const patch = planNextState(delivery.attempts, outcome, this.policy);
     await this.dataSource.getRepository(Delivery).update({ id: delivery.id }, patch);
