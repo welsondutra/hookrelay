@@ -6,6 +6,7 @@ import type { Env } from '../config/env.validation.js';
 import { Endpoint } from '../endpoints/endpoint.entity.js';
 import { Event } from '../events/event.entity.js';
 import { deliverOnce } from './deliver.js';
+import { DeliveryAttempt } from './delivery-attempt.entity.js';
 import { Delivery } from './delivery.entity.js';
 import { planNextState, type RetryPolicy } from './retry-policy.js';
 
@@ -93,7 +94,18 @@ export class DeliveriesWorker implements OnApplicationBootstrap, OnApplicationSh
         : { ok: false, statusCode: null, error: 'Endpoint or event no longer exists', durationMs: 0 };
 
     const patch = planNextState(delivery.attempts, outcome, this.policy);
-    await this.dataSource.getRepository(Delivery).update({ id: delivery.id }, patch);
+    // The delivery row and its attempt record change together, so the history never disagrees with the state.
+    await this.dataSource.transaction(async (manager) => {
+      await manager.update(Delivery, { id: delivery.id }, patch);
+      await manager.insert(DeliveryAttempt, {
+        deliveryId: delivery.id,
+        attemptNumber: patch.attempts,
+        succeeded: outcome.ok,
+        statusCode: outcome.statusCode,
+        error: outcome.error,
+        durationMs: outcome.durationMs,
+      });
+    });
     this.logger.log(`Delivery ${delivery.id} attempt ${patch.attempts}: ${patch.status}`);
   }
 }
