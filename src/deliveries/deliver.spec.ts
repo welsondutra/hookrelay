@@ -37,4 +37,21 @@ describe('deliverOnce', () => {
     });
     expect(outcome).toMatchObject({ ok: false, statusCode: null, error: 'connect ECONNREFUSED' });
   });
+
+  it('reports the request duration for successes and failures', async () => {
+    const ticks = [100, 142.4, 200, 200.2];
+    const clock = () => ticks.shift()!;
+
+    const ok = await deliverOnce(request, async () => ({ ok: true, status: 204 }), clock);
+    const failed = await deliverOnce(
+      request,
+      async () => {
+        throw new Error('timeout');
+      },
+      clock,
+    );
+
+    expect(ok.durationMs).toBe(42);
+    expect(failed.durationMs).toBe(0);
+  });
 });
