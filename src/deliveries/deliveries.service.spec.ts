@@ -1,6 +1,7 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { Repository } from 'typeorm';
 import { DeliveriesService } from './deliveries.service.js';
+import type { DeliveryAttempt } from './delivery-attempt.entity.js';
 import type { Delivery } from './delivery.entity.js';
 
 function makeDelivery(overrides: Partial<Delivery> = {}): Delivery {
@@ -26,7 +27,11 @@ function makeService(stored: Delivery | null) {
     save: async (delivery: Delivery) => delivery,
     find: async () => (stored ? [stored] : []),
   };
-  return new DeliveriesService(repository as unknown as Repository<Delivery>);
+  const attempts = { find: async () => [] };
+  return new DeliveriesService(
+    repository as unknown as Repository<Delivery>,
+    attempts as unknown as Repository<DeliveryAttempt>,
+  );
 }
 
 describe('DeliveriesService', () => {

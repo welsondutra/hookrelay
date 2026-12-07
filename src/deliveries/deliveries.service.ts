@@ -1,6 +1,7 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { DeliveryAttempt } from './delivery-attempt.entity.js';
 import { Delivery, type DeliveryStatus } from './delivery.entity.js';
 
 export interface ListDeliveriesQuery {
@@ -11,7 +12,10 @@ export interface ListDeliveriesQuery {
 
 @Injectable()
 export class DeliveriesService {
-  constructor(@InjectRepository(Delivery) private readonly repository: Repository<Delivery>) {}
+  constructor(
+    @InjectRepository(Delivery) private readonly repository: Repository<Delivery>,
+    @InjectRepository(DeliveryAttempt) private readonly attempts: Repository<DeliveryAttempt>,
+  ) {}
 
   list({ status, endpointId, limit = 50 }: ListDeliveriesQuery): Promise<Delivery[]> {
     return this.repository.find({
@@ -25,6 +29,12 @@ export class DeliveriesService {
     const delivery = await this.repository.findOneBy({ id });
     if (!delivery) throw new NotFoundException(`Delivery ${id} not found`);
     return delivery;
+  }
+
+  /** Attempt history of one delivery, oldest first. */
+  async listAttempts(id: string): Promise<DeliveryAttempt[]> {
+    await this.findOne(id);
+    return this.attempts.find({ where: { deliveryId: id }, order: { attemptNumber: 'ASC' } });
   }
 
   /** Puts a dead-lettered delivery back in the queue with a fresh attempt budget. */

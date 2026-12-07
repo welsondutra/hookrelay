@@ -1,5 +1,6 @@
 import { Controller, Get, Param, ParseEnumPipe, ParseIntPipe, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { DeliveriesService } from './deliveries.service.js';
+import type { DeliveryAttempt } from './delivery-attempt.entity.js';
 import type { Delivery, DeliveryStatus } from './delivery.entity.js';
 
 const STATUSES: DeliveryStatus[] = ['pending', 'delivered', 'failed'];
@@ -20,6 +21,11 @@ export class DeliveriesController {
   @Get(':id')
   findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Delivery> {
     return this.deliveries.findOne(id);
+  }
+
+  @Get(':id/attempts')
+  attempts(@Param('id', ParseUUIDPipe) id: string): Promise<DeliveryAttempt[]> {
+    return this.deliveries.listAttempts(id);
   }
 
   @Post(':id/redeliver')
