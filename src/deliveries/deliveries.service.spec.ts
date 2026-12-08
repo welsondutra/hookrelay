@@ -21,17 +21,37 @@ function makeDelivery(overrides: Partial<Delivery> = {}): Delivery {
   };
 }
 
-function makeService(stored: Delivery | null) {
+function makeAttempt(attemptNumber: number): DeliveryAttempt {
+  return {
+    id: `attempt-${attemptNumber}`,
+    deliveryId: 'delivery-1',
+    attemptNumber,
+    succeeded: false,
+    statusCode: 500,
+    error: 'Endpoint answered with HTTP 500',
+    durationMs: 120,
+    createdAt: new Date(0),
+  };
+}
+
+function makeService(stored: Delivery | null, history: DeliveryAttempt[] = []) {
+  const findOptions: unknown[] = [];
   const repository = {
     findOneBy: async () => stored,
     save: async (delivery: Delivery) => delivery,
     find: async () => (stored ? [stored] : []),
   };
-  const attempts = { find: async () => [] };
-  return new DeliveriesService(
+  const attempts = {
+    find: async (options: { where: { deliveryId: string }; order: { attemptNumber: string } }) => {
+      findOptions.push(options);
+      return history;
+    },
+  };
+  const service = new DeliveriesService(
     repository as unknown as Repository<Delivery>,
     attempts as unknown as Repository<DeliveryAttempt>,
   );
+  return Object.assign(service, { findOptions });
 }
 
 describe('DeliveriesService', () => {
@@ -50,5 +70,16 @@ describe('DeliveriesService', () => {
 
   it('throws NotFoundException for unknown deliveries', async () => {
     await expect(makeService(null).findOne('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('lists attempts of a delivery ordered by attempt number', async () => {
+    const history = [makeAttempt(1), makeAttempt(2)];
+    const service = makeService(makeDelivery(), history);
+    await expect(service.listAttempts('delivery-1')).resolves.toEqual(history);
+    expect(service.findOptions).toEqual([{ where: { deliveryId: 'delivery-1' }, order: { attemptNumber: 'ASC' } }]);
+  });
+
+  it('does not list attempts of a delivery that does not exist', async () => {
+    await expect(makeService(null).listAttempts('missing')).rejects.toBeInstanceOf(NotFoundException);
   });
 });
