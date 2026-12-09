@@ -19,6 +19,12 @@ export interface DeliveryOutcome {
 export type FetchLike = (url: string, init: RequestInit) => Promise<Pick<Response, 'status' | 'ok'>>;
 
 const REQUEST_TIMEOUT_MS = 10_000;
+const MAX_ERROR_LENGTH = 500;
+
+/** Network errors can carry long messages, keep what is stored in the history readable. */
+export function truncateError(message: string, max: number = MAX_ERROR_LENGTH): string {
+  return message.length > max ? `${message.slice(0, max - 1)}…` : message;
+}
 
 /** Sends one signed POST. Any non-2xx answer or network failure counts as a failed attempt. */
 export async function deliverOnce(
@@ -54,7 +60,7 @@ export async function deliverOnce(
     return {
       ok: false,
       statusCode: null,
-      error: error instanceof Error ? error.message : 'Unknown delivery error',
+      error: truncateError(error instanceof Error ? error.message : 'Unknown delivery error'),
       durationMs: elapsed(),
     };
   }

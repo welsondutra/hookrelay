@@ -1,4 +1,4 @@
-import { deliverOnce, type DeliveryRequest, type FetchLike } from './deliver.js';
+import { deliverOnce, truncateError, type DeliveryRequest, type FetchLike } from './deliver.js';
 import { verifySignature } from '../signing/signature.js';
 
 const request: DeliveryRequest = {
@@ -53,5 +53,19 @@ describe('deliverOnce', () => {
 
     expect(ok.durationMs).toBe(42);
     expect(failed.durationMs).toBe(0);
+  });
+
+  it('truncates very long error messages', async () => {
+    const outcome = await deliverOnce(request, async () => {
+      throw new Error('x'.repeat(2000));
+    });
+    expect(outcome.error).toHaveLength(500);
+    expect(outcome.error!.endsWith('…')).toBe(true);
+  });
+});
+
+describe('truncateError', () => {
+  it('leaves short messages untouched', () => {
+    expect(truncateError('connect ECONNREFUSED')).toBe('connect ECONNREFUSED');
   });
 });
