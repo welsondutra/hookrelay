@@ -1,7 +1,8 @@
-import type { DataSource, EntityManager } from 'typeorm';
+import type { DataSource, EntityManager, Repository } from 'typeorm';
+import type { Event } from './event.entity.js';
 import { EventsService } from './events.service.js';
 
-function makeService(enabledEndpoints: number, eventTypes: string[][] = []) {
+function makeService(enabledEndpoints: number, eventTypes: string[][] = [], stored: Event | null = null) {
   const saved: unknown[] = [];
   const manager = {
     create: (_entity: unknown, data: Record<string, unknown>) => ({ ...data, id: `id-${saved.length}` }),
@@ -12,7 +13,11 @@ function makeService(enabledEndpoints: number, eventTypes: string[][] = []) {
     findBy: async () => Array.from({ length: enabledEndpoints }, (_, i) => ({ id: `endpoint-${i}`, eventTypes: eventTypes[i] ?? [] })),
   } as unknown as EntityManager;
   const dataSource = { transaction: async (work: (m: EntityManager) => unknown) => work(manager) } as unknown as DataSource;
-  return { service: new EventsService(dataSource), saved };
+  const repository = {
+    find: async () => (stored ? [stored] : []),
+    findOneBy: async () => stored,
+  } as unknown as Repository<Event>;
+  return { service: new EventsService(dataSource, repository), saved };
 }
 
 describe('EventsService', () => {

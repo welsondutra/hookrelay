@@ -1,6 +1,6 @@
-import { Injectable } from '@nestjs/common';
-import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Delivery } from '../deliveries/delivery.entity.js';
 import { Endpoint } from '../endpoints/endpoint.entity.js';
 import type { CreateEventDto } from './dto/create-event.dto.js';
@@ -15,7 +15,21 @@ export interface IngestResult {
 
 @Injectable()
 export class EventsService {
-  constructor(@InjectDataSource() private readonly dataSource: DataSource) {}
+  constructor(
+    @InjectDataSource() private readonly dataSource: DataSource,
+    @InjectRepository(Event) private readonly repository: Repository<Event>,
+  ) {}
+
+  list(limit = 50): Promise<Event[]> {
+    return this.repository.find({ order: { createdAt: 'DESC' }, take: Math.min(Math.max(limit, 1), 200) });
+  }
+
+  async findOne(id: string): Promise<Event> {
+    const event = await this.repository.findOneBy({ id });
+    if (!event) throw new NotFoundException(`Event ${id} not found`);
+    return event;
+  }
+
 
   /** Stores the event and schedules one delivery per enabled, subscribed endpoint, atomically. */
   ingest(dto: CreateEventDto): Promise<IngestResult> {
