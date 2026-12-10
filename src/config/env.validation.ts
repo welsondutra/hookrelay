@@ -8,6 +8,7 @@ export interface Env {
   DELIVERY_POLL_INTERVAL_MS: number;
   DELIVERY_BASE_DELAY_MS: number;
   DELIVERY_MAX_ATTEMPTS: number;
+  CORS_ORIGINS: string[];
 }
 
 function readPort(value: unknown, name: string, fallback: number): number {
@@ -34,6 +35,15 @@ function readString(value: unknown, name: string, fallback?: string): string {
   throw new Error(`${name} is required`);
 }
 
+/** Comma separated list, blank entries are dropped. */
+function readList(value: unknown): string[] {
+  if (typeof value !== 'string') return [];
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
 export function validateEnv(config: Record<string, unknown>): Env {
   return {
     PORT: readPort(config.PORT, 'PORT', 3000),
@@ -45,5 +55,6 @@ export function validateEnv(config: Record<string, unknown>): Env {
     DELIVERY_POLL_INTERVAL_MS: readPositiveInt(config.DELIVERY_POLL_INTERVAL_MS, 'DELIVERY_POLL_INTERVAL_MS', 2000),
     DELIVERY_BASE_DELAY_MS: readPositiveInt(config.DELIVERY_BASE_DELAY_MS, 'DELIVERY_BASE_DELAY_MS', 30000),
     DELIVERY_MAX_ATTEMPTS: readPositiveInt(config.DELIVERY_MAX_ATTEMPTS, 'DELIVERY_MAX_ATTEMPTS', 6),
+    CORS_ORIGINS: readList(config.CORS_ORIGINS),
   };
 }
