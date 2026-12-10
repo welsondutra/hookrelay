@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import type { DataSource, EntityManager, Repository } from 'typeorm';
 import type { Event } from './event.entity.js';
 import { EventsService } from './events.service.js';
@@ -50,5 +51,25 @@ describe('EventsService', () => {
     const result = await service.ingest({ type: 'order.created', payload: {} });
     expect(result.deliveries).toBe(0);
     expect(saved).toHaveLength(1);
+  });
+
+  it('returns a stored event by id', async () => {
+    const stored = { id: 'event-1', type: 'ping', payload: {}, createdAt: new Date(0) };
+    const { service } = makeService(0, [], stored);
+    await expect(service.findOne('event-1')).resolves.toEqual(stored);
+  });
+
+  it('throws NotFoundException for unknown events', async () => {
+    const { service } = makeService(0);
+    await expect(service.findOne('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('clamps the list limit to a sane range', async () => {
+    const find = vi.fn(async (_options: { take: number }) => []);
+    const repository = { find } as unknown as Repository<Event>;
+    const service = new EventsService({} as DataSource, repository);
+    await service.list(5000);
+    await service.list(0);
+    expect(find.mock.calls.map(([options]) => options.take)).toEqual([200, 1]);
   });
 });
