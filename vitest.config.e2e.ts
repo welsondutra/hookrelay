@@ -6,5 +6,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.e2e-spec.ts'],
+    // Every file boots the app against the same database and runs migrations, so keep them sequential.
+    fileParallelism: false,
   },
 });
