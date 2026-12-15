@@ -27,4 +27,14 @@ describe('validateEnv', () => {
   it('rejects non-positive delivery settings', () => {
     expect(() => validateEnv({ DATABASE_PASSWORD: 'x', DELIVERY_MAX_ATTEMPTS: '0' })).toThrow('DELIVERY_MAX_ATTEMPTS');
   });
+
+  it('keeps CORS closed unless origins are configured', () => {
+    expect(validateEnv({ DATABASE_PASSWORD: 'x' }).CORS_ORIGINS).toEqual([]);
+    expect(validateEnv({ DATABASE_PASSWORD: 'x', CORS_ORIGINS: '' }).CORS_ORIGINS).toEqual([]);
+  });
+
+  it('parses a comma separated list of origins', () => {
+    const env = validateEnv({ DATABASE_PASSWORD: 'x', CORS_ORIGINS: 'http://localhost:3001, https://app.example.com,,' });
+    expect(env.CORS_ORIGINS).toEqual(['http://localhost:3001', 'https://app.example.com']);
+  });
 });
