@@ -29,7 +29,10 @@ npm run start:dev
 | `PATCH` | `/endpoints/:id` | Change the URL, description, event type filters or enable/disable it. |
 | `DELETE` | `/endpoints/:id` | Remove an endpoint and its deliveries. |
 | `POST` | `/events` | Ingest an event. One delivery is queued per enabled endpoint. |
+| `GET` | `/events` | List recent events, newest first (`limit`, max 200). |
+| `GET` | `/events/:id` | Fetch one event with its payload. |
 | `GET` | `/deliveries` | List deliveries, filter with `status`, `endpointId` and `limit`. |
+| `GET` | `/deliveries/:id/attempts` | Attempt history of a delivery: status code, error and duration per request. |
 | `POST` | `/deliveries/:id/redeliver` | Requeue a delivery that exhausted its attempts. |
 | `GET` | `/health` | Liveness and database check. |
 
@@ -73,6 +76,23 @@ curl -X POST localhost:3000/endpoints \
 
 Events that no endpoint subscribes to are still stored, with zero deliveries.
 
+### Attempt history
+
+Every request is recorded, so you can see why a delivery is retrying or ended up in the dead-letter state:
+
+```bash
+curl localhost:3000/deliveries/<id>/attempts
+```
+
+```json
+[
+  { "attemptNumber": 1, "succeeded": false, "statusCode": 503, "error": "Endpoint answered with HTTP 503", "durationMs": 212 },
+  { "attemptNumber": 2, "succeeded": true, "statusCode": 200, "error": null, "durationMs": 87 }
+]
+```
+
+Attempts are deleted together with their delivery. Error messages are capped at 500 characters.
+
 ### Verifying a signature
 
 Recompute the HMAC over `"<t>.<raw body>"` with the endpoint secret, compare it with `v1` using a constant-time comparison, and reject timestamps older than a few minutes to block replays. `src/signing/signature.ts` is a reference implementation.
@@ -81,11 +101,13 @@ Recompute the HMAC over `"<t>.<raw body>"` with the endpoint secret, compare it 
 
 See [.env.example](.env.example). Delivery tuning: `DELIVERY_POLL_INTERVAL_MS`, `DELIVERY_BASE_DELAY_MS` and `DELIVERY_MAX_ATTEMPTS`.
 
+Browser clients such as a dashboard need their origin in `CORS_ORIGINS`, a comma separated list (for example `http://localhost:3001`). It is empty by default, which keeps CORS disabled.
+
 ## Scripts
 
 ```bash
 npm test          # unit tests
-npm run test:e2e  # needs the database from docker compose
+npm run test:e2e  # needs the database from docker compose, runs the whole delivery flow
 npm run lint
 npm run build
 ```
@@ -99,7 +121,7 @@ npm run build
 - [x] Retries with exponential backoff
 - [x] Dead-letter state and manual redelivery
 - [x] Per-endpoint event type filters
-- [ ] Delivery attempt history
+- [x] Delivery attempt history
 - [ ] Dashboard (separate repository)
 
 ## License
