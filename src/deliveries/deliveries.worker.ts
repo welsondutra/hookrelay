@@ -1,4 +1,4 @@
-import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
+import { type BeforeApplicationShutdown, Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, In } from 'typeorm';
@@ -15,10 +15,10 @@ const BATCH_SIZE = 10;
 const LEASE_MS = 60_000;
 
 @Injectable()
-export class DeliveriesWorker implements OnApplicationBootstrap, OnApplicationShutdown {
+export class DeliveriesWorker implements OnApplicationBootstrap, BeforeApplicationShutdown {
   private readonly logger = new Logger(DeliveriesWorker.name);
   private timer?: NodeJS.Timeout;
-  private busy = false;
+  private inFlight?: Promise<void>;
   private readonly policy: RetryPolicy;
   private readonly pollIntervalMs: number;
 
@@ -37,20 +37,27 @@ export class DeliveriesWorker implements OnApplicationBootstrap, OnApplicationSh
     this.timer = setInterval(() => void this.tick(), this.pollIntervalMs);
   }
 
-  onApplicationShutdown(): void {
+  /** Runs before the database connection closes, so attempts in flight can still be saved. */
+  async beforeApplicationShutdown(): Promise<void> {
     clearInterval(this.timer);
+    await this.inFlight;
   }
 
-  async tick(): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
+  /** Processes one batch of due deliveries. A call made while a batch is running does nothing. */
+  tick(): Promise<void> {
+    if (this.inFlight) return Promise.resolve();
+    this.inFlight = this.runBatch().finally(() => {
+      this.inFlight = undefined;
+    });
+    return this.inFlight;
+  }
+
+  private async runBatch(): Promise<void> {
     try {
       const due = await this.claimDue();
       await Promise.all(due.map((delivery) => this.process(delivery)));
     } catch (error) {
       this.logger.error(`Delivery tick failed: ${error instanceof Error ? error.message : String(error)}`);
-    } finally {
-      this.busy = false;
     }
   }
 
