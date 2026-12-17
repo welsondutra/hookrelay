@@ -8,6 +8,7 @@ export interface Env {
   DELIVERY_POLL_INTERVAL_MS: number;
   DELIVERY_BASE_DELAY_MS: number;
   DELIVERY_MAX_ATTEMPTS: number;
+  DELIVERY_TIMEOUT_MS: number;
   CORS_ORIGINS: string[];
 }
 
@@ -55,6 +56,7 @@ export function validateEnv(config: Record<string, unknown>): Env {
     DELIVERY_POLL_INTERVAL_MS: readPositiveInt(config.DELIVERY_POLL_INTERVAL_MS, 'DELIVERY_POLL_INTERVAL_MS', 2000),
     DELIVERY_BASE_DELAY_MS: readPositiveInt(config.DELIVERY_BASE_DELAY_MS, 'DELIVERY_BASE_DELAY_MS', 30000),
     DELIVERY_MAX_ATTEMPTS: readPositiveInt(config.DELIVERY_MAX_ATTEMPTS, 'DELIVERY_MAX_ATTEMPTS', 6),
+    DELIVERY_TIMEOUT_MS: readPositiveInt(config.DELIVERY_TIMEOUT_MS, 'DELIVERY_TIMEOUT_MS', 10000),
     CORS_ORIGINS: readList(config.CORS_ORIGINS),
   };
 }

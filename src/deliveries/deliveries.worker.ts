@@ -12,7 +12,7 @@ import { planNextState, type RetryPolicy } from './retry-policy.js';
 
 const BATCH_SIZE = 10;
 // While an attempt is in flight the row is pushed forward so other workers skip it.
-const LEASE_MS = 60_000;
+const MIN_LEASE_MS = 60_000;
 
 @Injectable()
 export class DeliveriesWorker implements OnApplicationBootstrap, BeforeApplicationShutdown {
@@ -21,6 +21,8 @@ export class DeliveriesWorker implements OnApplicationBootstrap, BeforeApplicati
   private inFlight?: Promise<void>;
   private readonly policy: RetryPolicy;
   private readonly pollIntervalMs: number;
+  private readonly timeoutMs: number;
+  private readonly leaseMs: number;
 
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
@@ -31,6 +33,9 @@ export class DeliveriesWorker implements OnApplicationBootstrap, BeforeApplicati
       baseDelayMs: config.get('DELIVERY_BASE_DELAY_MS', { infer: true }),
     };
     this.pollIntervalMs = config.get('DELIVERY_POLL_INTERVAL_MS', { infer: true });
+    this.timeoutMs = config.get('DELIVERY_TIMEOUT_MS', { infer: true });
+    // The lease must outlast the request, otherwise another worker could send it again.
+    this.leaseMs = Math.max(MIN_LEASE_MS, this.timeoutMs * 2);
   }
 
   onApplicationBootstrap(): void {
@@ -75,7 +80,7 @@ export class DeliveriesWorker implements OnApplicationBootstrap, BeforeApplicati
         await manager.update(
           Delivery,
           { id: In(due.map((d) => d.id)) },
-          { nextAttemptAt: new Date(Date.now() + LEASE_MS) },
+          { nextAttemptAt: new Date(Date.now() + this.leaseMs) },
         );
       }
       return due;
@@ -97,6 +102,7 @@ export class DeliveriesWorker implements OnApplicationBootstrap, BeforeApplicati
             eventId: event.id,
             eventType: event.type,
             payload: event.payload,
+            timeoutMs: this.timeoutMs,
           })
         : { ok: false, statusCode: null, error: 'Endpoint or event no longer exists', durationMs: 0 };
 

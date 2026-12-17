@@ -7,6 +7,7 @@ export interface DeliveryRequest {
   eventId: string;
   eventType: string;
   payload: Record<string, unknown>;
+  timeoutMs?: number;
 }
 
 export interface DeliveryOutcome {
@@ -18,7 +19,7 @@ export interface DeliveryOutcome {
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Pick<Response, 'status' | 'ok'>>;
 
-const REQUEST_TIMEOUT_MS = 10_000;
+const DEFAULT_TIMEOUT_MS = 10_000;
 const MAX_ERROR_LENGTH = 500;
 
 /** Network errors can carry long messages, keep what is stored in the history readable. */
@@ -46,7 +47,7 @@ export async function deliverOnce(
         [SIGNATURE_HEADER]: signPayload(request.secret, body),
       },
       body,
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      signal: AbortSignal.timeout(request.timeoutMs ?? DEFAULT_TIMEOUT_MS),
     });
     return response.ok
       ? { ok: true, statusCode: response.status, error: null, durationMs: elapsed() }
