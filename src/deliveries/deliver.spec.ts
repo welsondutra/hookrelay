@@ -62,6 +62,19 @@ describe('deliverOnce', () => {
     expect(outcome.error).toHaveLength(500);
     expect(outcome.error!.endsWith('…')).toBe(true);
   });
+
+  it('aborts a request that takes longer than the timeout', async () => {
+    const hangs: FetchLike = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init.signal!.addEventListener('abort', () => reject(init.signal!.reason as Error));
+      });
+
+    const outcome = await deliverOnce({ ...request, timeoutMs: 20 }, hangs);
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.statusCode).toBeNull();
+    expect(outcome.error).toMatch(/timeout/i);
+  });
 });
 
 describe('truncateError', () => {

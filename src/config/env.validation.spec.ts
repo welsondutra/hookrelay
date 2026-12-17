@@ -22,6 +22,7 @@ describe('validateEnv', () => {
     expect(env.DELIVERY_POLL_INTERVAL_MS).toBe(2000);
     expect(env.DELIVERY_BASE_DELAY_MS).toBe(30000);
     expect(env.DELIVERY_MAX_ATTEMPTS).toBe(6);
+    expect(env.DELIVERY_TIMEOUT_MS).toBe(10000);
   });
 
   it('rejects non-positive delivery settings', () => {
