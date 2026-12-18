@@ -29,6 +29,12 @@ export class EndpointsController {
     return toPublic(await this.endpoints.update(id, dto));
   }
 
+  @Post(':id/rotate-secret')
+  @HttpCode(200)
+  rotateSecret(@Param('id', ParseUUIDPipe) id: string): Promise<Endpoint> {
+    return this.endpoints.rotateSecret(id);
+  }
+
   @Delete(':id')
   @HttpCode(204)
   remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {

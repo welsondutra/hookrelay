@@ -49,6 +49,13 @@ export class EndpointsService {
     return this.repository.save(endpoint);
   }
 
+  /** Replaces the signing secret. The caller gets the new one in the response, only this once. */
+  async rotateSecret(id: string): Promise<Endpoint> {
+    const endpoint = await this.findOne(id);
+    endpoint.secret = generateSecret();
+    return this.repository.save(endpoint);
+  }
+
   async remove(id: string): Promise<void> {
     const endpoint = await this.findOne(id);
     await this.repository.remove(endpoint);
