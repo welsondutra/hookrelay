@@ -54,4 +54,14 @@ describe('EndpointsService', () => {
     expect(toPublic(makeEndpoint())).not.toHaveProperty('secret');
     expect(generateSecret()).not.toBe(generateSecret());
   });
+
+  it('replaces the secret when rotating', async () => {
+    const rotated = await makeService(makeEndpoint()).rotateSecret('11111111-1111-1111-1111-111111111111');
+    expect(rotated.secret).toMatch(/^whsec_[0-9a-f]{48}$/);
+    expect(rotated.secret).not.toBe('whsec_test');
+  });
+
+  it('cannot rotate the secret of an unknown endpoint', async () => {
+    await expect(makeService(null).rotateSecret('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
 });
