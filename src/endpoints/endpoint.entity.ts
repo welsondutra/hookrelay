@@ -11,6 +11,13 @@ export class Endpoint {
   @Column({ type: 'text' })
   secret!: string;
 
+  /** Secret in use before the last rotation, still signed with until it expires. */
+  @Column({ type: 'text', nullable: true })
+  previousSecret!: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  previousSecretExpiresAt!: Date | null;
+
   @Column({ type: 'text', nullable: true })
   description!: string | null;
 

@@ -10,6 +10,8 @@ function makeEndpoint(overrides: Partial<Endpoint> = {}): Endpoint {
     url: 'https://example.com/hook',
     secret: 'whsec_test',
     description: 'original',
+    previousSecret: null,
+    previousSecretExpiresAt: null,
     eventTypes: [],
     enabled: true,
     createdAt: new Date(0),
@@ -59,6 +61,9 @@ describe('EndpointsService', () => {
     const rotated = await makeService(makeEndpoint()).rotateSecret('11111111-1111-1111-1111-111111111111');
     expect(rotated.secret).toMatch(/^whsec_[0-9a-f]{48}$/);
     expect(rotated.secret).not.toBe('whsec_test');
+    expect(rotated.previousSecret).toBe('whsec_test');
+    expect(rotated.previousSecretExpiresAt!.getTime()).toBeGreaterThan(Date.now());
+    expect(toPublic(rotated)).not.toHaveProperty('previousSecret');
   });
 
   it('cannot rotate the secret of an unknown endpoint', async () => {

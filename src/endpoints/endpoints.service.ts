@@ -6,14 +6,17 @@ import type { CreateEndpointDto } from './dto/create-endpoint.dto.js';
 import type { UpdateEndpointDto } from './dto/update-endpoint.dto.js';
 import { Endpoint } from './endpoint.entity.js';
 
-export type PublicEndpoint = Omit<Endpoint, 'secret'>;
+export type PublicEndpoint = Omit<Endpoint, 'secret' | 'previousSecret'>;
+
+/** How long the old secret keeps signing after a rotation. */
+export const SECRET_GRACE_MS = 24 * 60 * 60 * 1000;
 
 export function generateSecret(): string {
   return `whsec_${randomBytes(24).toString('hex')}`;
 }
 
 export function toPublic(endpoint: Endpoint): PublicEndpoint {
-  const { secret: _secret, ...rest } = endpoint;
+  const { secret: _secret, previousSecret: _previousSecret, ...rest } = endpoint;
   return rest;
 }
 
@@ -52,6 +55,8 @@ export class EndpointsService {
   /** Replaces the signing secret. The caller gets the new one in the response, only this once. */
   async rotateSecret(id: string): Promise<Endpoint> {
     const endpoint = await this.findOne(id);
+    endpoint.previousSecret = endpoint.secret;
+    endpoint.previousSecretExpiresAt = new Date(Date.now() + SECRET_GRACE_MS);
     endpoint.secret = generateSecret();
     return this.repository.save(endpoint);
   }
