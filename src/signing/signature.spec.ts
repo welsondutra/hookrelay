@@ -30,4 +30,12 @@ describe('signature', () => {
     expect(verifySignature(secret, body, 'garbage', { now: issuedAt })).toBe(false);
     expect(verifySignature(secret, body, 't=abc,v1=00', { now: issuedAt })).toBe(false);
   });
+
+  it('adds one signature per secret and accepts any of them', () => {
+    const header = signPayload(['whsec_new', 'whsec_old'], body, issuedAt);
+    expect(header.match(/v1=/g)).toHaveLength(2);
+    expect(verifySignature('whsec_new', body, header, { now: issuedAt })).toBe(true);
+    expect(verifySignature('whsec_old', body, header, { now: issuedAt })).toBe(true);
+    expect(verifySignature('whsec_other', body, header, { now: issuedAt })).toBe(false);
+  });
 });
