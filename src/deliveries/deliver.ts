@@ -2,7 +2,8 @@ import { SIGNATURE_HEADER, signPayload } from '../signing/signature.js';
 
 export interface DeliveryRequest {
   url: string;
-  secret: string;
+  /** One signature is sent per secret. */
+  secrets: readonly string[];
   deliveryId: string;
   eventId: string;
   eventType: string;
@@ -44,7 +45,7 @@ export async function deliverOnce(
         'user-agent': 'hookrelay/0.1',
         'x-hookrelay-delivery': request.deliveryId,
         'x-hookrelay-event': request.eventType,
-        [SIGNATURE_HEADER]: signPayload(request.secret, body),
+        [SIGNATURE_HEADER]: signPayload(request.secrets, body),
       },
       body,
       signal: AbortSignal.timeout(request.timeoutMs ?? DEFAULT_TIMEOUT_MS),

@@ -3,7 +3,7 @@ import { verifySignature } from '../signing/signature.js';
 
 const request: DeliveryRequest = {
   url: 'https://example.com/hook',
-  secret: 'whsec_test',
+  secrets: ['whsec_test'],
   deliveryId: 'delivery-1',
   eventId: 'event-1',
   eventType: 'order.created',

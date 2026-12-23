@@ -5,6 +5,7 @@ import { DataSource, In } from 'typeorm';
 import type { Env } from '../config/env.validation.js';
 import { Endpoint } from '../endpoints/endpoint.entity.js';
 import { Event } from '../events/event.entity.js';
+import { activeSecrets } from './active-secrets.js';
 import { deliverOnce } from './deliver.js';
 import { DeliveryAttempt } from './delivery-attempt.entity.js';
 import { Delivery } from './delivery.entity.js';
@@ -97,7 +98,7 @@ export class DeliveriesWorker implements OnApplicationBootstrap, BeforeApplicati
       endpoint && event
         ? await deliverOnce({
             url: endpoint.url,
-            secret: endpoint.secret,
+            secrets: activeSecrets(endpoint),
             deliveryId: delivery.id,
             eventId: event.id,
             eventType: event.type,
