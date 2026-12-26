@@ -10,6 +10,8 @@ export interface ListDeliveriesQuery {
   limit?: number;
 }
 
+export type DeliveryStats = Record<DeliveryStatus, number>;
+
 @Injectable()
 export class DeliveriesService {
   constructor(
@@ -23,6 +25,19 @@ export class DeliveriesService {
       order: { createdAt: 'DESC' },
       take: Math.min(Math.max(limit, 1), 200),
     });
+  }
+
+  /** How many deliveries are in each status, for dashboards and alerts. */
+  async stats(): Promise<DeliveryStats> {
+    const rows = await this.repository
+      .createQueryBuilder('d')
+      .select('d.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .groupBy('d.status')
+      .getRawMany<{ status: DeliveryStatus; count: string }>();
+    const stats: DeliveryStats = { pending: 0, delivered: 0, failed: 0 };
+    for (const row of rows) stats[row.status] = Number(row.count);
+    return stats;
   }
 
   async findOne(id: string): Promise<Delivery> {

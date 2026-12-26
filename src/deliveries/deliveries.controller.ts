@@ -1,5 +1,5 @@
 import { Controller, Get, Param, ParseEnumPipe, ParseIntPipe, ParseUUIDPipe, Post, Query } from '@nestjs/common';
-import { DeliveriesService } from './deliveries.service.js';
+import { DeliveriesService, type DeliveryStats } from './deliveries.service.js';
 import type { DeliveryAttempt } from './delivery-attempt.entity.js';
 import type { Delivery, DeliveryStatus } from './delivery.entity.js';
 
@@ -16,6 +16,12 @@ export class DeliveriesController {
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ): Promise<Delivery[]> {
     return this.deliveries.list({ status, endpointId, limit });
+  }
+
+  // Declared before ':id', otherwise "stats" would be read as a delivery id.
+  @Get('stats')
+  stats(): Promise<DeliveryStats> {
+    return this.deliveries.stats();
   }
 
   @Get(':id')
