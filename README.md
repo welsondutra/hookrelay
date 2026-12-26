@@ -27,6 +27,7 @@ npm run start:dev
 | `POST` | `/endpoints` | Register a URL. The signing secret is returned once, in this response. |
 | `GET` | `/endpoints` | List endpoints (without secrets). |
 | `PATCH` | `/endpoints/:id` | Change the URL, description, event type filters or enable/disable it. |
+| `POST` | `/endpoints/:id/rotate-secret` | Issue a new signing secret. The old one keeps signing for 24 hours. |
 | `DELETE` | `/endpoints/:id` | Remove an endpoint and its deliveries. |
 | `POST` | `/events` | Ingest an event. One delivery is queued per enabled endpoint. |
 | `GET` | `/events` | List recent events, newest first (`limit`, max 200). |
@@ -96,6 +97,12 @@ Attempts are deleted together with their delivery. Error messages are capped at 
 ### Verifying a signature
 
 Recompute the HMAC over `"<t>.<raw body>"` with the endpoint secret, compare it with `v1` using a constant-time comparison, and reject timestamps older than a few minutes to block replays. `src/signing/signature.ts` is a reference implementation.
+
+### Rotating a secret
+
+`POST /endpoints/:id/rotate-secret` returns a new secret. For the next 24 hours every request carries two `v1` values in the signature header, one per secret, so a receiver can be updated at any moment in that window without rejecting events. A receiver should accept the request if any `v1` matches.
+
+Rotating again inside the window replaces the previous secret with the one being retired.
 
 ## Configuration
 
