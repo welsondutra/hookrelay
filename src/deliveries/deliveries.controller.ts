@@ -13,9 +13,10 @@ export class DeliveriesController {
   list(
     @Query('status', new ParseEnumPipe(STATUSES, { optional: true })) status?: DeliveryStatus,
     @Query('endpointId', new ParseUUIDPipe({ optional: true })) endpointId?: string,
+    @Query('eventId', new ParseUUIDPipe({ optional: true })) eventId?: string,
     @Query('limit', new ParseIntPipe({ optional: true })) limit?: number,
   ): Promise<Delivery[]> {
-    return this.deliveries.list({ status, endpointId, limit });
+    return this.deliveries.list({ status, endpointId, eventId, limit });
   }
 
   // Declared before ':id', otherwise "stats" would be read as a delivery id.

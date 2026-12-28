@@ -32,7 +32,8 @@ npm run start:dev
 | `POST` | `/events` | Ingest an event. One delivery is queued per enabled endpoint. |
 | `GET` | `/events` | List recent events, newest first (`limit`, max 200). |
 | `GET` | `/events/:id` | Fetch one event with its payload. |
-| `GET` | `/deliveries` | List deliveries, filter with `status`, `endpointId` and `limit`. |
+| `GET` | `/deliveries` | List deliveries, filter with `status`, `endpointId`, `eventId` and `limit`. |
+| `GET` | `/deliveries/stats` | Number of pending, delivered and failed deliveries. |
 | `GET` | `/deliveries/:id/attempts` | Attempt history of a delivery: status code, error and duration per request. |
 | `POST` | `/deliveries/:id/redeliver` | Requeue a delivery that exhausted its attempts. |
 | `GET` | `/health` | Liveness and database check. |

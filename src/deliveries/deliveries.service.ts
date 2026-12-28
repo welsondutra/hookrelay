@@ -7,6 +7,7 @@ import { Delivery, type DeliveryStatus } from './delivery.entity.js';
 export interface ListDeliveriesQuery {
   status?: DeliveryStatus;
   endpointId?: string;
+  eventId?: string;
   limit?: number;
 }
 
@@ -19,9 +20,9 @@ export class DeliveriesService {
     @InjectRepository(DeliveryAttempt) private readonly attempts: Repository<DeliveryAttempt>,
   ) {}
 
-  list({ status, endpointId, limit = 50 }: ListDeliveriesQuery): Promise<Delivery[]> {
+  list({ status, endpointId, eventId, limit = 50 }: ListDeliveriesQuery): Promise<Delivery[]> {
     return this.repository.find({
-      where: { ...(status && { status }), ...(endpointId && { endpointId }) },
+      where: { ...(status && { status }), ...(endpointId && { endpointId }), ...(eventId && { eventId }) },
       order: { createdAt: 'DESC' },
       take: Math.min(Math.max(limit, 1), 200),
     });
