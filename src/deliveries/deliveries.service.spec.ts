@@ -34,9 +34,20 @@ function makeAttempt(attemptNumber: number): DeliveryAttempt {
   };
 }
 
-function makeService(stored: Delivery | null, history: DeliveryAttempt[] = []) {
+function makeService(
+  stored: Delivery | null,
+  history: DeliveryAttempt[] = [],
+  counts: Array<{ status: string; count: string }> = [],
+) {
   const findOptions: unknown[] = [];
+  const query = {
+    select: () => query,
+    addSelect: () => query,
+    groupBy: () => query,
+    getRawMany: async () => counts,
+  };
   const repository = {
+    createQueryBuilder: () => query,
     findOneBy: async () => stored,
     save: async (delivery: Delivery) => delivery,
     find: async () => (stored ? [stored] : []),
@@ -81,5 +92,10 @@ describe('DeliveriesService', () => {
 
   it('does not list attempts of a delivery that does not exist', async () => {
     await expect(makeService(null).listAttempts('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('reports a count for every status, including the empty ones', async () => {
+    const service = makeService(null, [], [{ status: 'failed', count: '3' }]);
+    await expect(service.stats()).resolves.toEqual({ pending: 0, delivered: 0, failed: 3 });
   });
 });
