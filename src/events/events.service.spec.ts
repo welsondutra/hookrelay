@@ -1,5 +1,5 @@
 import { NotFoundException } from '@nestjs/common';
-import type { DataSource, EntityManager, Repository } from 'typeorm';
+import { type DataSource, type EntityManager, QueryFailedError, type Repository } from 'typeorm';
 import type { Event } from './event.entity.js';
 import { EventsService } from './events.service.js';
 
@@ -88,5 +88,22 @@ describe('EventsService', () => {
     const { service, saved } = makeService(0);
     await service.ingest({ type: 'ping', payload: {} }, 'key-2');
     expect(saved[0]).toMatchObject({ idempotencyKey: 'key-2' });
+  });
+
+  it('returns the winner when a concurrent request stored the same key first', async () => {
+    const winner = { id: 'event-7', type: 'ping' } as Event;
+    const lookups = [null, winner];
+    const duplicate = new QueryFailedError('INSERT', [], Object.assign(new Error('duplicate key'), { code: '23505' }));
+    const dataSource = {
+      transaction: async () => {
+        throw duplicate;
+      },
+      getRepository: () => ({ countBy: async () => 1 }),
+    } as unknown as DataSource;
+    const repository = { findOneBy: async () => lookups.shift() ?? null } as unknown as Repository<Event>;
+
+    const result = await new EventsService(dataSource, repository).ingest({ type: 'ping', payload: {} }, 'key-3');
+
+    expect(result).toEqual({ id: 'event-7', type: 'ping', deliveries: 1 });
   });
 });

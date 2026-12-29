@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { Delivery } from '../deliveries/delivery.entity.js';
 import { Endpoint } from '../endpoints/endpoint.entity.js';
 import type { CreateEventDto } from './dto/create-event.dto.js';
@@ -11,6 +11,12 @@ export interface IngestResult {
   id: string;
   type: string;
   deliveries: number;
+}
+
+const UNIQUE_VIOLATION = '23505';
+
+function isUniqueViolation(error: unknown): boolean {
+  return error instanceof QueryFailedError && (error.driverError as { code?: string }).code === UNIQUE_VIOLATION;
 }
 
 @Injectable()
@@ -36,6 +42,18 @@ export class EventsService {
       const existing = await this.findByIdempotencyKey(idempotencyKey);
       if (existing) return existing;
     }
+    try {
+      return await this.store(dto, idempotencyKey);
+    } catch (error) {
+      // Two requests with the same key can both pass the lookup above, the unique index settles it.
+      if (!idempotencyKey || !isUniqueViolation(error)) throw error;
+      const existing = await this.findByIdempotencyKey(idempotencyKey);
+      if (!existing) throw error;
+      return existing;
+    }
+  }
+
+  private store(dto: CreateEventDto, idempotencyKey?: string): Promise<IngestResult> {
     return this.dataSource.transaction(async (manager) => {
       const event = await manager.save(
         manager.create(Event, { type: dto.type, payload: dto.payload, idempotencyKey: idempotencyKey ?? null }),
