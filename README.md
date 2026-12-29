@@ -29,7 +29,7 @@ npm run start:dev
 | `PATCH` | `/endpoints/:id` | Change the URL, description, event type filters or enable/disable it. |
 | `POST` | `/endpoints/:id/rotate-secret` | Issue a new signing secret. The old one keeps signing for 24 hours. |
 | `DELETE` | `/endpoints/:id` | Remove an endpoint and its deliveries. |
-| `POST` | `/events` | Ingest an event. One delivery is queued per enabled endpoint. |
+| `POST` | `/events` | Ingest an event. One delivery is queued per subscribed endpoint. Accepts `Idempotency-Key`. |
 | `GET` | `/events` | List recent events, newest first (`limit`, max 200). |
 | `GET` | `/events/:id` | Fetch one event with its payload. |
 | `GET` | `/deliveries` | List deliveries, filter with `status`, `endpointId`, `eventId` and `limit`. |
@@ -52,9 +52,9 @@ curl -X POST localhost:3000/events \
 
 ## How delivery works
 
-1. An event is stored and one `pending` delivery is created for every enabled endpoint, in a single transaction.
+1. An event is stored and one `pending` delivery is created for every enabled endpoint subscribed to its type, in a single transaction.
 2. A background worker claims due deliveries with `FOR UPDATE SKIP LOCKED`, so several instances can run side by side.
-3. Each request is a JSON `POST` with a 10 second timeout and these headers:
+3. Each request is a JSON `POST` with a configurable timeout (10 seconds by default) and these headers:
    - `x-hookrelay-signature`: `t=<unix seconds>,v1=<HMAC-SHA256 of "<t>.<body>">`
    - `x-hookrelay-event` and `x-hookrelay-delivery`
 4. Any 2xx answer marks the delivery as `delivered`. Anything else schedules a retry with exponential backoff and jitter (30s base, 1h cap by default).
@@ -105,9 +105,24 @@ Recompute the HMAC over `"<t>.<raw body>"` with the endpoint secret, compare it 
 
 Rotating again inside the window replaces the previous secret with the one being retired.
 
+### Idempotent ingestion
+
+Send an `Idempotency-Key` header (up to 200 characters) when a producer may retry a request:
+
+```bash
+curl -X POST localhost:3000/events \
+  -H 'content-type: application/json' \
+  -H 'idempotency-key: order-42-created' \
+  -d '{"type": "order.created", "payload": {"id": 42}}'
+```
+
+A repeated key returns the original event and schedules nothing new, even when the requests arrive at the same time. Keys are kept as long as the event is, and the body of a repeated request is ignored.
+
 ## Configuration
 
-See [.env.example](.env.example). Delivery tuning: `DELIVERY_POLL_INTERVAL_MS`, `DELIVERY_BASE_DELAY_MS` and `DELIVERY_MAX_ATTEMPTS`.
+See [.env.example](.env.example). Delivery tuning: `DELIVERY_POLL_INTERVAL_MS`, `DELIVERY_BASE_DELAY_MS`, `DELIVERY_MAX_ATTEMPTS` and `DELIVERY_TIMEOUT_MS`.
+
+On `SIGTERM` the service stops polling and finishes the batch in progress before closing the database connection. Give your process manager a stop timeout longer than `DELIVERY_TIMEOUT_MS`.
 
 Browser clients such as a dashboard need their origin in `CORS_ORIGINS`, a comma separated list (for example `http://localhost:3001`). It is empty by default, which keeps CORS disabled.
 
