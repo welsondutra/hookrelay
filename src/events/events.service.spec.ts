@@ -54,7 +54,7 @@ describe('EventsService', () => {
   });
 
   it('returns a stored event by id', async () => {
-    const stored = { id: 'event-1', type: 'ping', payload: {}, createdAt: new Date(0) };
+    const stored = { id: 'event-1', type: 'ping', payload: {}, idempotencyKey: null, createdAt: new Date(0) };
     const { service } = makeService(0, [], stored);
     await expect(service.findOne('event-1')).resolves.toEqual(stored);
   });

@@ -9,6 +9,7 @@ import { Event } from '../events/event.entity.js';
 import { AddEndpointEventTypes1763500000000 } from './migrations/1763500000000-AddEndpointEventTypes.js';
 import { CreateDeliveryAttempts1763500100000 } from './migrations/1763500100000-CreateDeliveryAttempts.js';
 import { AddPreviousEndpointSecret1763600000000 } from './migrations/1763600000000-AddPreviousEndpointSecret.js';
+import { AddEventIdempotencyKey1763600100000 } from './migrations/1763600100000-AddEventIdempotencyKey.js';
 import { CreateEndpoints1763400000000 } from './migrations/1763400000000-CreateEndpoints.js';
 import { CreateEventsAndDeliveries1763400100000 } from './migrations/1763400100000-CreateEventsAndDeliveries.js';
 
@@ -30,6 +31,7 @@ import { CreateEventsAndDeliveries1763400100000 } from './migrations/17634001000
           AddEndpointEventTypes1763500000000,
           CreateDeliveryAttempts1763500100000,
           AddPreviousEndpointSecret1763600000000,
+          AddEventIdempotencyKey1763600100000,
         ],
         migrationsRun: true,
         synchronize: false,

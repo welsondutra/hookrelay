@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, Param, ParseIntPipe, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { CreateEventDto } from './dto/create-event.dto.js';
 import type { Event } from './event.entity.js';
 import { EventsService, type IngestResult } from './events.service.js';
@@ -19,7 +19,10 @@ export class EventsController {
 
   @Post()
   @HttpCode(202)
-  ingest(@Body() dto: CreateEventDto): Promise<IngestResult> {
-    return this.events.ingest(dto);
+  ingest(@Body() dto: CreateEventDto, @Headers('idempotency-key') idempotencyKey?: string): Promise<IngestResult> {
+    if (idempotencyKey && idempotencyKey.length > 200) {
+      throw new BadRequestException('Idempotency-Key must be at most 200 characters');
+    }
+    return this.events.ingest(dto, idempotencyKey);
   }
 }
