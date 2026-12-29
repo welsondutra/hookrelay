@@ -4,6 +4,8 @@ Reliable webhook delivery as a service. Register endpoints, send events, and
 hookrelay delivers them with signed payloads, retries with exponential backoff
 and a dead-letter queue for deliveries that never succeed.
 
+A web dashboard lives in [hookrelay-dashboard](https://github.com/welsondutra/hookrelay-dashboard).
+
 ## Stack
 
 - NestJS 12 with TypeScript
@@ -124,7 +126,7 @@ See [.env.example](.env.example). Delivery tuning: `DELIVERY_POLL_INTERVAL_MS`, 
 
 On `SIGTERM` the service stops polling and finishes the batch in progress before closing the database connection. Give your process manager a stop timeout longer than `DELIVERY_TIMEOUT_MS`.
 
-Browser clients such as a dashboard need their origin in `CORS_ORIGINS`, a comma separated list (for example `http://localhost:3001`). It is empty by default, which keeps CORS disabled.
+Clients that call the API from a browser need their origin in `CORS_ORIGINS`, a comma separated list (for example `http://localhost:3001`). It is empty by default, which keeps CORS disabled.
 
 ## Scripts
 
@@ -145,7 +147,7 @@ npm run build
 - [x] Dead-letter state and manual redelivery
 - [x] Per-endpoint event type filters
 - [x] Delivery attempt history
-- [ ] Dashboard (separate repository)
+- [x] [Dashboard](https://github.com/welsondutra/hookrelay-dashboard) (separate repository)
 
 ## License
 
