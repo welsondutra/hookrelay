@@ -13,7 +13,10 @@ function makeService(enabledEndpoints: number, eventTypes: string[][] = [], stor
     },
     findBy: async () => Array.from({ length: enabledEndpoints }, (_, i) => ({ id: `endpoint-${i}`, eventTypes: eventTypes[i] ?? [] })),
   } as unknown as EntityManager;
-  const dataSource = { transaction: async (work: (m: EntityManager) => unknown) => work(manager) } as unknown as DataSource;
+  const dataSource = {
+    transaction: async (work: (m: EntityManager) => unknown) => work(manager),
+    getRepository: () => ({ countBy: async () => 2 }),
+  } as unknown as DataSource;
   const repository = {
     find: async () => (stored ? [stored] : []),
     findOneBy: async () => stored,
@@ -71,5 +74,19 @@ describe('EventsService', () => {
     await service.list(5000);
     await service.list(0);
     expect(find.mock.calls.map(([options]) => options.take)).toEqual([200, 1]);
+  });
+
+  it('returns the original event when the idempotency key was already used', async () => {
+    const stored = { id: 'event-9', type: 'order.created', payload: {}, idempotencyKey: 'key-1', createdAt: new Date(0) };
+    const { service, saved } = makeService(3, [], stored);
+    const result = await service.ingest({ type: 'order.created', payload: {} }, 'key-1');
+    expect(result).toEqual({ id: 'event-9', type: 'order.created', deliveries: 2 });
+    expect(saved).toHaveLength(0);
+  });
+
+  it('stores the key with a new event', async () => {
+    const { service, saved } = makeService(0);
+    await service.ingest({ type: 'ping', payload: {} }, 'key-2');
+    expect(saved[0]).toMatchObject({ idempotencyKey: 'key-2' });
   });
 });
