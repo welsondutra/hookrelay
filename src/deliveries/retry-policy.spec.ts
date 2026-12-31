@@ -1,4 +1,4 @@
-import { planNextState } from './retry-policy.js';
+import { MAX_RETRY_AFTER_MS, planNextState } from './retry-policy.js';
 
 const policy = { maxAttempts: 3, baseDelayMs: 1000 };
 const now = new Date('2026-01-01T00:00:00Z');
@@ -27,5 +27,27 @@ describe('planNextState', () => {
     const patch = planNextState(2, failure, policy, now);
     expect(patch).toMatchObject({ status: 'failed', attempts: 3, nextAttemptAt: null });
     expect(patch.lastError).toContain('503');
+  });
+});
+
+describe('planNextState with Retry-After', () => {
+  it('waits for the time the endpoint asked when it is longer than the backoff', () => {
+    const patch = planNextState(0, { ...failure, statusCode: 429, retryAfterMs: 60_000 }, policy, now, () => 0.5);
+    expect(patch.nextAttemptAt?.getTime()).toBe(now.getTime() + 60_000);
+  });
+
+  it('keeps the backoff when it is longer than the request', () => {
+    const patch = planNextState(2, { ...failure, retryAfterMs: 500 }, { ...policy, maxAttempts: 5 }, now, () => 0.5);
+    expect(patch.nextAttemptAt?.getTime()).toBe(now.getTime() + 4000);
+  });
+
+  it('caps a very long request', () => {
+    const patch = planNextState(0, { ...failure, retryAfterMs: 7 * 24 * 3_600_000 }, policy, now, () => 0.5);
+    expect(patch.nextAttemptAt?.getTime()).toBe(now.getTime() + MAX_RETRY_AFTER_MS);
+  });
+
+  it('ignores the header once the attempts are exhausted', () => {
+    const patch = planNextState(2, { ...failure, retryAfterMs: 60_000 }, policy, now);
+    expect(patch).toMatchObject({ status: 'failed', nextAttemptAt: null });
   });
 });

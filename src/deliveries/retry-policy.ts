@@ -7,6 +7,9 @@ export interface RetryPolicy {
   baseDelayMs: number;
 }
 
+/** A Retry-After longer than this is treated as this, so one answer cannot park a delivery for days. */
+export const MAX_RETRY_AFTER_MS = 3_600_000;
+
 export type DeliveryPatch = Pick<
   Delivery,
   'status' | 'attempts' | 'nextAttemptAt' | 'lastStatusCode' | 'lastError' | 'deliveredAt'
@@ -32,6 +35,9 @@ export function planNextState(
   if (attempts >= policy.maxAttempts) {
     return { ...base, status: 'failed', nextAttemptAt: null, deliveredAt: null };
   }
-  const delay = computeBackoffMs(attempts, { baseMs: policy.baseDelayMs, random });
+  const backoff = computeBackoffMs(attempts, { baseMs: policy.baseDelayMs, random });
+  // The endpoint knows its own load: never retry sooner than it asked for.
+  const requested = Math.min(outcome.retryAfterMs ?? 0, MAX_RETRY_AFTER_MS);
+  const delay = Math.max(backoff, requested);
   return { ...base, status: 'pending', nextAttemptAt: new Date(now.getTime() + delay), deliveredAt: null };
 }
