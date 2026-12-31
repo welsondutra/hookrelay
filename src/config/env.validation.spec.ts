@@ -39,3 +39,20 @@ describe('validateEnv', () => {
     expect(env.CORS_ORIGINS).toEqual(['http://localhost:3001', 'https://app.example.com']);
   });
 });
+
+describe('validateEnv BLOCK_PRIVATE_URLS', () => {
+  it('is off by default, so local development can target localhost', () => {
+    expect(validateEnv({ DATABASE_PASSWORD: 'x' }).BLOCK_PRIVATE_URLS).toBe(false);
+  });
+
+  it('accepts true and false in a few spellings', () => {
+    expect(validateEnv({ DATABASE_PASSWORD: 'x', BLOCK_PRIVATE_URLS: 'true' }).BLOCK_PRIVATE_URLS).toBe(true);
+    expect(validateEnv({ DATABASE_PASSWORD: 'x', BLOCK_PRIVATE_URLS: '1' }).BLOCK_PRIVATE_URLS).toBe(true);
+    expect(validateEnv({ DATABASE_PASSWORD: 'x', BLOCK_PRIVATE_URLS: 'FALSE' }).BLOCK_PRIVATE_URLS).toBe(false);
+  });
+
+  it('rejects anything else instead of guessing', () => {
+    expect(() => validateEnv({ DATABASE_PASSWORD: 'x', BLOCK_PRIVATE_URLS: 'maybe' })).toThrow('BLOCK_PRIVATE_URLS');
+  });
+});
+

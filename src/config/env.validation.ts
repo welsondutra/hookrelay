@@ -10,6 +10,8 @@ export interface Env {
   DELIVERY_MAX_ATTEMPTS: number;
   DELIVERY_TIMEOUT_MS: number;
   CORS_ORIGINS: string[];
+  /** Refuse endpoint URLs that point at localhost or a private network. */
+  BLOCK_PRIVATE_URLS: boolean;
 }
 
 function readPort(value: unknown, name: string, fallback: number): number {
@@ -28,6 +30,14 @@ function readPositiveInt(value: unknown, name: string, fallback: number): number
     throw new Error(`${name} must be a positive integer, received ${JSON.stringify(value)}`);
   }
   return parsed;
+}
+
+function readBoolean(value: unknown, name: string, fallback: boolean): boolean {
+  if (value === undefined || value === '') return fallback;
+  const text = typeof value === 'string' ? value.toLowerCase() : '';
+  if (['true', '1', 'yes'].includes(text)) return true;
+  if (['false', '0', 'no'].includes(text)) return false;
+  throw new Error(`${name} must be true or false, received ${JSON.stringify(value)}`);
 }
 
 function readString(value: unknown, name: string, fallback?: string): string {
@@ -58,5 +68,6 @@ export function validateEnv(config: Record<string, unknown>): Env {
     DELIVERY_MAX_ATTEMPTS: readPositiveInt(config.DELIVERY_MAX_ATTEMPTS, 'DELIVERY_MAX_ATTEMPTS', 6),
     DELIVERY_TIMEOUT_MS: readPositiveInt(config.DELIVERY_TIMEOUT_MS, 'DELIVERY_TIMEOUT_MS', 10000),
     CORS_ORIGINS: readList(config.CORS_ORIGINS),
+    BLOCK_PRIVATE_URLS: readBoolean(config.BLOCK_PRIVATE_URLS, 'BLOCK_PRIVATE_URLS', false),
   };
 }
