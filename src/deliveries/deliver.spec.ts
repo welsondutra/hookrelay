@@ -1,4 +1,4 @@
-import { deliverOnce, truncateError, type DeliveryRequest, type FetchLike } from './deliver.js';
+import { deliverOnce, parseRetryAfter, truncateError, type DeliveryRequest, type FetchLike } from './deliver.js';
 import { verifySignature } from '../signing/signature.js';
 
 const request: DeliveryRequest = {
@@ -80,5 +80,41 @@ describe('deliverOnce', () => {
 describe('truncateError', () => {
   it('leaves short messages untouched', () => {
     expect(truncateError('connect ECONNREFUSED')).toBe('connect ECONNREFUSED');
+  });
+});
+
+describe('parseRetryAfter', () => {
+  const now = new Date('2026-01-01T00:00:00Z');
+
+  it('reads a number of seconds', () => {
+    expect(parseRetryAfter('120', now)).toBe(120_000);
+  });
+
+  it('reads an HTTP date', () => {
+    expect(parseRetryAfter('Thu, 01 Jan 2026 00:01:00 GMT', now)).toBe(60_000);
+  });
+
+  it('ignores a date in the past', () => {
+    expect(parseRetryAfter('Wed, 31 Dec 2025 23:00:00 GMT', now)).toBeNull();
+  });
+
+  it('ignores missing and malformed values', () => {
+    expect(parseRetryAfter(null, now)).toBeNull();
+    expect(parseRetryAfter('', now)).toBeNull();
+    expect(parseRetryAfter('soon', now)).toBeNull();
+    expect(parseRetryAfter('-5', now)).toBeNull();
+  });
+});
+
+describe('deliverOnce with Retry-After', () => {
+  it('passes the wait asked by the endpoint on a failed answer', async () => {
+    const headers = { get: (name: string) => (name === 'retry-after' ? '30' : null) };
+    const outcome = await deliverOnce(request, async () => ({ ok: false, status: 429, headers }));
+    expect(outcome).toMatchObject({ ok: false, statusCode: 429, retryAfterMs: 30_000 });
+  });
+
+  it('has no wait when the header is absent', async () => {
+    const outcome = await deliverOnce(request, async () => ({ ok: false, status: 503, headers: { get: () => null } }));
+    expect(outcome.retryAfterMs).toBeNull();
   });
 });
