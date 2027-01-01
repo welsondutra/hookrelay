@@ -1,5 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
 import type { Repository } from 'typeorm';
+import type { Env } from '../config/env.validation.js';
 import type { Endpoint } from './endpoint.entity.js';
 import { EndpointsService, generateSecret, toPublic } from './endpoints.service.js';
 import { UpdateEndpointDto } from './dto/update-endpoint.dto.js';
@@ -20,7 +22,7 @@ function makeEndpoint(overrides: Partial<Endpoint> = {}): Endpoint {
   };
 }
 
-function makeService(stored: Endpoint | null) {
+function makeService(stored: Endpoint | null, blockPrivateUrls = false) {
   const repository = {
     create: (data: Partial<Endpoint>) => Object.assign(makeEndpoint(), data),
     save: async (endpoint: Endpoint) => endpoint,
@@ -28,7 +30,8 @@ function makeService(stored: Endpoint | null) {
     findOneBy: async () => stored,
     remove: async (endpoint: Endpoint) => endpoint,
   };
-  return new EndpointsService(repository as unknown as Repository<Endpoint>);
+  const config = { get: () => blockPrivateUrls } as unknown as ConfigService<Env, true>;
+  return new EndpointsService(repository as unknown as Repository<Endpoint>, config);
 }
 
 describe('EndpointsService', () => {

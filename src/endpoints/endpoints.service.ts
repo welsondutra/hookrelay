@@ -1,7 +1,10 @@
 import { randomBytes } from 'node:crypto';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import type { Env } from '../config/env.validation.js';
+import { isPrivateUrl } from '../security/private-url.js';
 import type { CreateEndpointDto } from './dto/create-endpoint.dto.js';
 import type { UpdateEndpointDto } from './dto/update-endpoint.dto.js';
 import { Endpoint } from './endpoint.entity.js';
@@ -22,9 +25,24 @@ export function toPublic(endpoint: Endpoint): PublicEndpoint {
 
 @Injectable()
 export class EndpointsService {
-  constructor(@InjectRepository(Endpoint) private readonly repository: Repository<Endpoint>) {}
+  private readonly blockPrivateUrls: boolean;
 
-  create(dto: CreateEndpointDto): Promise<Endpoint> {
+  constructor(
+    @InjectRepository(Endpoint) private readonly repository: Repository<Endpoint>,
+    config: ConfigService<Env, true>,
+  ) {
+    this.blockPrivateUrls = config.get('BLOCK_PRIVATE_URLS', { infer: true });
+  }
+
+  /** Stops an endpoint from being used to reach the host's own network, when the deployment asks for it. */
+  private assertReachableFromOutside(url: string): void {
+    if (this.blockPrivateUrls && isPrivateUrl(url)) {
+      throw new BadRequestException('url must not point at localhost or a private network');
+    }
+  }
+
+  async create(dto: CreateEndpointDto): Promise<Endpoint> {
+    this.assertReachableFromOutside(dto.url);
     const endpoint = this.repository.create({
       url: dto.url,
       description: dto.description ?? null,
@@ -46,6 +64,7 @@ export class EndpointsService {
 
   async update(id: string, dto: UpdateEndpointDto): Promise<Endpoint> {
     const endpoint = await this.findOne(id);
+    if (dto.url !== undefined) this.assertReachableFromOutside(dto.url);
     // DTO classes declare every field, so skip the ones the client did not send.
     const changes = Object.fromEntries(Object.entries(dto).filter(([, value]) => value !== undefined));
     Object.assign(endpoint, changes);
